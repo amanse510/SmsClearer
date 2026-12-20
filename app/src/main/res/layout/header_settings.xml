@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="삭제할 문자 조건"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="받은 문자만 대상입니다. 검색 후 목록에서 하나씩 확인하고 체크를 뺄 수 있어요."
+        android:textColor="#666666"
+        android:textSize="13sp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="기간"
+        android:textStyle="bold" />
+
+    <Spinner
+        android:id="@+id/periodSpinner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="종류 (하나라도 해당하면 삭제 대상)"
+        android:textStyle="bold" />
+
+    <CheckBox
+        android:id="@+id/cbAd"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:checked="true"
+        android:text="광고 문자 — (광고) 표시, 무료거부·080 번호 포함" />
+
+    <CheckBox
+        android:id="@+id/cbOtp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:checked="true"
+        android:text="인증번호 문자" />
+
+    <CheckBox
+        android:id="@+id/cbDelivery"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="배송·택배 알림" />
+
+    <CheckBox
+        android:id="@+id/cbPayment"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="결제·카드·은행 알림" />
+
+    <CheckBox
+        android:id="@+id/cbWeb"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="[Web발신] 기업 대량 발송 문자" />
+
+    <CheckBox
+        android:id="@+id/cbUnknown"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="연락처에 없는 번호에서 온 모든 문자" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="안전장치"
+        android:textStyle="bold" />
+
+    <CheckBox
+        android:id="@+id/cbExcludeContacts"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:checked="true"
+        android:text="연락처에 저장된 사람의 문자는 제외" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="잠금(보호) 설정한 문자는 항상 제외됩니다. 삭제 전에 '다운로드/문자정리백업' 폴더에 CSV 백업 파일을 저장합니다."
+        android:textColor="#666666"
+        android:textSize="13sp" />
+
+    <Button
+        android:id="@+id/scanButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="검색하기" />
+
+    <ProgressBar
+        android:id="@+id/progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:indeterminate="true"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textColor="#3F51B5"
+        android:textSize="13sp" />
+</LinearLayout>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#3F51B5"
+        android:pathData="M54,4a50,50 0,1 0,0.01 0z" />
+    <!-- 말풍선 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,32h48a6,6 0,0 1,6 6v24a6,6 0,0 1,-6 6H50l-12,10v-10h-8a6,6 0,0 1,-6 -6V38a6,6 0,0 1,6 -6z" />
+    <!-- 체크 표시 -->
+    <path
+        android:strokeColor="#3F51B5"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M42,50l8,8l16,-16" />
+</vector>
