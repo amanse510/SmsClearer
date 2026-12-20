@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
     private Button scanButton, selectAllButton, deleteButton;
     private ProgressBar progress;
     private Spinner periodSpinner;
-    private CheckBox cbAd, cbOtp, cbDelivery, cbPayment, cbWeb, cbUnknown, cbExcludeContacts, cbExcludeReplied;
+    private CheckBox cbAll, cbAd, cbOtp, cbDelivery, cbPayment, cbWeb, cbUnknown, cbExcludeContacts, cbExcludeReplied;
     private ListView list;
     private ItemAdapter adapter;
     private boolean busy;
@@ -82,6 +82,7 @@ public class MainActivity extends Activity {
         View header = LayoutInflater.from(this).inflate(R.layout.header_settings, list, false);
         list.addHeaderView(header, null, false);
         periodSpinner = header.findViewById(R.id.periodSpinner);
+        cbAll = header.findViewById(R.id.cbAll);
         cbAd = header.findViewById(R.id.cbAd);
         cbOtp = header.findViewById(R.id.cbOtp);
         cbDelivery = header.findViewById(R.id.cbDelivery);
@@ -98,6 +99,13 @@ public class MainActivity extends Activity {
         pa.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         periodSpinner.setAdapter(pa);
         periodSpinner.setSelection(1); // 기본 6개월
+
+        cbAll.setOnCheckedChangeListener((b, checked) -> {
+            for (CheckBox x : new CheckBox[]{cbAd, cbOtp, cbDelivery, cbPayment, cbWeb, cbUnknown,
+                    cbExcludeContacts, cbExcludeReplied}) {
+                x.setEnabled(!checked);
+            }
+        });
 
         adapter = new ItemAdapter();
         list.setAdapter(adapter);
@@ -208,6 +216,7 @@ public class MainActivity extends Activity {
         o.unknown = cbUnknown.isChecked();
         o.excludeContacts = cbExcludeContacts.isChecked();
         o.excludeReplied = cbExcludeReplied.isChecked();
+        o.all = cbAll.isChecked();
         return o;
     }
 
@@ -223,6 +232,10 @@ public class MainActivity extends Activity {
         String msg = "선택한 문자 " + n + "개를 삭제합니다.\n\n"
                 + "• 삭제 전에 '다운로드/" + Cleaner.BACKUP_FOLDER + "' 폴더에 CSV 백업을 저장해요.\n"
                 + "• 삭제한 문자는 폰에서 되돌릴 수 없어요.";
+        if (cbAll.isChecked()) {
+            msg = "⚠ 기간 지난 문자 전부 삭제 모드예요.\n가족·지인과 주고받은 대화, 내가 보낸 문자도 모두 지워져요. "
+                    + "(잠금한 문자만 남아요)\n\n" + msg;
+        }
         if (!isDefaultSmsApp()) {
             msg += "\n• Android에서는 '기본 문자 앱'만 문자를 지울 수 있어서, 다음 화면에서 이 앱을 잠시 기본 문자 앱으로 바꿔 주세요. "
                     + "정리가 끝나면 원래 앱으로 되돌리는 버튼을 바로 보여 드릴게요.";
@@ -445,7 +458,7 @@ public class MainActivity extends Activity {
                     : LayoutInflater.from(parent.getContext()).inflate(R.layout.item_message, parent, false);
             MessageItem m = items.get(position);
             ((CheckBox) v.findViewById(R.id.check)).setChecked(m.selected);
-            String sender = m.address.isEmpty() ? "(번호 없음)" : m.address;
+            String sender = (m.sent ? "보냄→ " : "") + (m.address.isEmpty() ? "(번호 없음)" : m.address);
             ((TextView) v.findViewById(R.id.meta)).setText(
                     "[" + m.category + "] " + sender + " · " + fmt.format(new Date(m.dateMs)) + (m.isMms ? " · MMS" : ""));
             ((TextView) v.findViewById(R.id.body)).setText(m.body.replace('\n', ' ').trim());

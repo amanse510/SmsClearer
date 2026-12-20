@@ -9,6 +9,8 @@ public class MessageItem {
     public final String body;
     public final String category;
     public boolean selected = true;
+    /** 내가 보낸 문자인지 */
+    public boolean sent;
 
     public MessageItem(long id, boolean isMms, String address, long dateMs, String body, String category) {
         this.id = id;

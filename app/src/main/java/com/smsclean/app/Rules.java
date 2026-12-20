@@ -15,6 +15,7 @@ public final class Rules {
     public static final String PAYMENT = "결제";
     public static final String WEB = "Web발신";
     public static final String UNKNOWN = "모르는 번호";
+    public static final String ALL = "기간 지남";
 
     private static final int F = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
 
@@ -45,13 +46,15 @@ public final class Rules {
         public boolean ad, otp, delivery, payment, web, unknown;
         public boolean excludeContacts;
         public boolean excludeReplied;
+        /** 기간이 지난 문자 전부 (보낸·받은 문자 모두, 잠금 문자만 제외) */
+        public boolean all;
 
         public boolean needsContacts() {
-            return unknown || excludeContacts;
+            return !all && (unknown || excludeContacts);
         }
 
         public boolean anyCategory() {
-            return ad || otp || delivery || payment || web || unknown;
+            return all || ad || otp || delivery || payment || web || unknown;
         }
     }
 

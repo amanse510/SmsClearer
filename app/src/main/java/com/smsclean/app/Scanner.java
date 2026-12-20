@@ -28,6 +28,7 @@ public class Scanner {
     private static final Uri MMS_URI = Uri.parse("content://mms");
     private static final Uri MMS_PART_URI = Uri.parse("content://mms/part");
     private static final int PDU_FROM = 137;
+    private static final int PDU_TO = 151;
     private static final int CHARSET_EUC_KR = 38;
 
     private final Context context;
@@ -44,7 +45,7 @@ public class Scanner {
 
     public List<MessageItem> scan(Rules.Options o, Progress p) {
         List<MessageItem> out = new ArrayList<>();
-        if (o.excludeReplied) {
+        if (o.excludeReplied && !o.all) {
             p.onProgress("내가 답장한 대화 확인 중…");
             loadRepliedThreads();
         }
@@ -64,7 +65,8 @@ public class Scanner {
     // ---------------- SMS ----------------
 
     private void scanSms(Rules.Options o, List<MessageItem> out, Progress p) {
-        String sel = Telephony.Sms.DATE + " < ? AND " + Telephony.Sms.TYPE + " = " + Telephony.Sms.MESSAGE_TYPE_INBOX;
+        String sel = Telephony.Sms.DATE + " < ?"
+                + (o.all ? "" : " AND " + Telephony.Sms.TYPE + " = " + Telephony.Sms.MESSAGE_TYPE_INBOX);
         try (Cursor c = cr.query(Telephony.Sms.CONTENT_URI, null, sel,
                 new String[]{String.valueOf(o.cutoffMs)}, Telephony.Sms.DATE + " DESC")) {
             if (c == null) return;
@@ -74,6 +76,7 @@ public class Scanner {
             int iBody = c.getColumnIndex(Telephony.Sms.BODY);
             int iLocked = c.getColumnIndex(Telephony.Sms.LOCKED);
             int iThread = c.getColumnIndex(Telephony.Sms.THREAD_ID);
+            int iType = c.getColumnIndex(Telephony.Sms.TYPE);
             int n = 0;
             while (c.moveToNext()) {
                 n++;
@@ -82,7 +85,8 @@ public class Scanner {
                 String addr = iAddr >= 0 ? c.getString(iAddr) : null;
                 String body = iBody >= 0 ? c.getString(iBody) : null;
                 long thread = iThread >= 0 ? c.getLong(iThread) : -1;
-                add(out, o, c.getLong(iId), false, addr, c.getLong(iDate), body, thread);
+                boolean sent = iType >= 0 && c.getInt(iType) != Telephony.Sms.MESSAGE_TYPE_INBOX;
+                add(out, o, c.getLong(iId), false, addr, c.getLong(iDate), body, thread, sent);
             }
         }
     }
@@ -91,8 +95,9 @@ public class Scanner {
 
     private void scanMms(Rules.Options o, List<MessageItem> out, Progress p) {
         // MMS 날짜는 '초' 단위
-        String sel = Telephony.Mms.DATE + " < ? AND " + Telephony.Mms.MESSAGE_BOX + " = " + Telephony.Mms.MESSAGE_BOX_INBOX;
-        List<long[]> rows = new ArrayList<>(); // [id, dateMs, threadId]
+        String sel = Telephony.Mms.DATE + " < ?"
+                + (o.all ? "" : " AND " + Telephony.Mms.MESSAGE_BOX + " = " + Telephony.Mms.MESSAGE_BOX_INBOX);
+        List<long[]> rows = new ArrayList<>(); // [id, dateMs, threadId, box]
         Map<Long, String> subjects = new HashMap<>();
         try (Cursor c = cr.query(MMS_URI, null, sel,
                 new String[]{String.valueOf(o.cutoffMs / 1000L)}, Telephony.Mms.DATE + " DESC")) {
@@ -102,10 +107,12 @@ public class Scanner {
             int iLocked = c.getColumnIndex(Telephony.Mms.LOCKED);
             int iSub = c.getColumnIndex(Telephony.Mms.SUBJECT);
             int iThread = c.getColumnIndex(Telephony.Mms.THREAD_ID);
+            int iBox = c.getColumnIndex(Telephony.Mms.MESSAGE_BOX);
             while (c.moveToNext()) {
                 if (iLocked >= 0 && c.getInt(iLocked) != 0) continue;
                 long id = c.getLong(iId);
-                rows.add(new long[]{id, c.getLong(iDate) * 1000L, iThread >= 0 ? c.getLong(iThread) : -1});
+                rows.add(new long[]{id, c.getLong(iDate) * 1000L, iThread >= 0 ? c.getLong(iThread) : -1,
+                        iBox >= 0 ? c.getInt(iBox) : Telephony.Mms.MESSAGE_BOX_INBOX});
                 if (iSub >= 0) {
                     String s = c.getString(iSub);
                     if (s != null) subjects.put(id, fixMojibake(s));
@@ -123,7 +130,7 @@ public class Scanner {
             n++;
             if (n % 200 == 0) p.onProgress("MMS " + n + "/" + rows.size() + "개 확인함…");
             long id = r[0];
-            if (o.excludeReplied && repliedThreads.contains(r[2])) continue;
+            if (!o.all && o.excludeReplied && repliedThreads.contains(r[2])) continue;
             String text = texts.get(id);
             if (text == null && texts.isEmpty()) text = loadMmsTextFor(id); // 일괄 조회가 막힌 기기용
             text = fixMojibake(text);
@@ -131,7 +138,8 @@ public class Scanner {
             // 제목이 본문 첫 부분과 같으면 한 번만 표시
             if (sub != null && text != null && text.trim().startsWith(sub.trim())) sub = null;
             String body = (sub != null && !sub.isEmpty() ? sub + "\n" : "") + (text == null ? "" : text);
-            add(out, o, id, true, loadMmsSender(id), r[1], body, r[2]);
+            boolean sent = r[3] != Telephony.Mms.MESSAGE_BOX_INBOX;
+            add(out, o, id, true, loadMmsAddress(id, sent), r[1], body, r[2], sent);
         }
     }
 
@@ -189,9 +197,10 @@ public class Scanner {
         }
     }
 
-    private String loadMmsSender(long mmsId) {
+    /** 받은 MMS는 보낸 사람(FROM), 보낸 MMS는 받는 사람(TO) 번호 */
+    private String loadMmsAddress(long mmsId, boolean sent) {
         try (Cursor c = cr.query(Uri.parse("content://mms/" + mmsId + "/addr"),
-                new String[]{"address"}, "type = " + PDU_FROM, null, null)) {
+                new String[]{"address"}, "type = " + (sent ? PDU_TO : PDU_FROM), null, null)) {
             if (c != null && c.moveToFirst()) return c.getString(0);
         } catch (RuntimeException ignored) {
         }
@@ -201,7 +210,13 @@ public class Scanner {
     // ---------------- 공통 ----------------
 
     private void add(List<MessageItem> out, Rules.Options o, long id, boolean isMms,
-                     String addr, long dateMs, String body, long threadId) {
+                     String addr, long dateMs, String body, long threadId, boolean sent) {
+        if (o.all) {
+            MessageItem m = new MessageItem(id, isMms, addr, dateMs, body, Rules.ALL);
+            m.sent = sent;
+            out.add(m);
+            return;
+        }
         if (o.excludeReplied && threadId >= 0 && repliedThreads.contains(threadId)) return;
         boolean contact = o.needsContacts() && isContact(addr);
         if (o.excludeContacts && contact) return;
