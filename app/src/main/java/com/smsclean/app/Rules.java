@@ -44,6 +44,7 @@ public final class Rules {
         public long cutoffMs;
         public boolean ad, otp, delivery, payment, web, unknown;
         public boolean excludeContacts;
+        public boolean excludeReplied;
 
         public boolean needsContacts() {
             return unknown || excludeContacts;
@@ -54,13 +55,25 @@ public final class Rules {
         }
     }
 
-    /** 해당하는 분류 이름을 돌려줍니다. 해당 없음이면 null. */
-    public static String classify(String text, boolean isContact, Options o) {
+    /** 010 등 개인 휴대폰 번호인지 */
+    public static boolean isPersonalMobile(String address) {
+        if (address == null) return false;
+        String d = address.replaceAll("[^0-9]", "");
+        if (d.startsWith("82")) d = "0" + d.substring(2);
+        return d.matches("01[016789]\\d{7,8}");
+    }
+
+    /**
+     * 해당하는 분류 이름을 돌려줍니다. 해당 없음이면 null.
+     * 개인 휴대폰 번호에서 온 일반 대화는 '택배', '결제' 같은 단어가 있어도 배송·결제·인증 알림으로 보지 않습니다.
+     */
+    public static String classify(String text, boolean isContact, boolean personalMobile, Options o) {
         String t = text == null ? "" : text;
+        boolean business = !personalMobile || P_WEB.matcher(t).find();
         if (o.ad && P_AD.matcher(t).find()) return AD;
-        if (o.otp && P_OTP.matcher(t).find()) return OTP;
-        if (o.delivery && P_DELIVERY.matcher(t).find()) return DELIVERY;
-        if (o.payment && P_PAYMENT.matcher(t).find()) return PAYMENT;
+        if (o.otp && business && P_OTP.matcher(t).find()) return OTP;
+        if (o.delivery && business && P_DELIVERY.matcher(t).find()) return DELIVERY;
+        if (o.payment && business && P_PAYMENT.matcher(t).find()) return PAYMENT;
         if (o.web && P_WEB.matcher(t).find()) return WEB;
         if (o.unknown && !isContact) return UNKNOWN;
         return null;

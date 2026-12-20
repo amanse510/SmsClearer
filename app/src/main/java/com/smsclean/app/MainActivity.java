@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
     private Button scanButton, selectAllButton, deleteButton;
     private ProgressBar progress;
     private Spinner periodSpinner;
-    private CheckBox cbAd, cbOtp, cbDelivery, cbPayment, cbWeb, cbUnknown, cbExcludeContacts;
+    private CheckBox cbAd, cbOtp, cbDelivery, cbPayment, cbWeb, cbUnknown, cbExcludeContacts, cbExcludeReplied;
     private ListView list;
     private ItemAdapter adapter;
     private boolean busy;
@@ -89,6 +89,7 @@ public class MainActivity extends Activity {
         cbWeb = header.findViewById(R.id.cbWeb);
         cbUnknown = header.findViewById(R.id.cbUnknown);
         cbExcludeContacts = header.findViewById(R.id.cbExcludeContacts);
+        cbExcludeReplied = header.findViewById(R.id.cbExcludeReplied);
         scanButton = header.findViewById(R.id.scanButton);
         progress = header.findViewById(R.id.progress);
         status = header.findViewById(R.id.status);
@@ -206,6 +207,7 @@ public class MainActivity extends Activity {
         o.web = cbWeb.isChecked();
         o.unknown = cbUnknown.isChecked();
         o.excludeContacts = cbExcludeContacts.isChecked();
+        o.excludeReplied = cbExcludeReplied.isChecked();
         return o;
     }
 

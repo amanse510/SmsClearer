@@ -91,6 +91,13 @@
         android:checked="true"
         android:text="연락처에 저장된 사람의 문자는 제외" />
 
+    <CheckBox
+        android:id="@+id/cbExcludeReplied"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:checked="true"
+        android:text="내가 답장한 적 있는 대화는 제외" />
+
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
