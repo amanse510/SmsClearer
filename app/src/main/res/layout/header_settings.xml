@@ -16,7 +16,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="검색 후 목록에서 하나씩 확인하고 체크를 뺄 수 있어요."
+        android:text="아래 바로 삭제를 끄면 검색 후 목록에서 하나씩 확인하고 체크를 뺄 수 있어요."
         android:textColor="#666666"
         android:textSize="13sp" />
 
@@ -113,6 +113,15 @@
         android:text="잠금(보호) 설정한 문자는 항상 제외됩니다. 삭제 전에 '다운로드/문자정리백업' 폴더에 CSV 백업 파일을 저장합니다."
         android:textColor="#666666"
         android:textSize="13sp" />
+
+    <CheckBox
+        android:id="@+id/cbAuto"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:checked="true"
+        android:text="검색하면 바로 전체 선택해서 삭제 (백그라운드로 진행, 상태창에 표시)"
+        android:textStyle="bold" />
 
     <Button
         android:id="@+id/scanButton"

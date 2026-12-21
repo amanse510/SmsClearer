@@ -40,7 +40,7 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements CleanService.Listener {
 
     private static final int REQ_PERMS = 1;
     private static final int REQ_ROLE = 2;
@@ -50,6 +50,12 @@ public class MainActivity extends Activity {
     private static final String[] PERIOD_LABELS = {
             "3개월 넘게 지난 문자", "6개월 넘게 지난 문자", "1년 넘게 지난 문자", "2년 넘게 지난 문자"};
     private static final int[] PERIOD_MONTHS = {3, 6, 12, 24};
+
+    /** 기본 문자 앱 전환 창이 닫힌 뒤 이어서 할 일 */
+    private static final int AFTER_ROLE_NONE = 0, AFTER_ROLE_DELETE = 1, AFTER_ROLE_AUTO = 2;
+    private int afterRole = AFTER_ROLE_NONE;
+    /** 백그라운드 자동 정리를 이 화면에서 시작해 결과를 기다리는 중인지 */
+    private boolean waitingAuto;
 
     /** 화면이 다시 만들어져도 검색 결과를 유지하기 위해 static으로 보관 */
     private static final List<MessageItem> items = new ArrayList<>();
@@ -62,7 +68,7 @@ public class MainActivity extends Activity {
     private Button scanButton, selectAllButton, deleteButton;
     private ProgressBar progress;
     private Spinner periodSpinner;
-    private CheckBox cbAll, cbAd, cbOtp, cbDelivery, cbPayment, cbWeb, cbUnknown, cbExcludeContacts, cbExcludeReplied;
+    private CheckBox cbAll, cbAd, cbOtp, cbDelivery, cbPayment, cbWeb, cbUnknown, cbExcludeContacts, cbExcludeReplied, cbAuto;
     private ListView list;
     private ItemAdapter adapter;
     private boolean busy;
@@ -91,6 +97,7 @@ public class MainActivity extends Activity {
         cbUnknown = header.findViewById(R.id.cbUnknown);
         cbExcludeContacts = header.findViewById(R.id.cbExcludeContacts);
         cbExcludeReplied = header.findViewById(R.id.cbExcludeReplied);
+        cbAuto = header.findViewById(R.id.cbAuto);
         scanButton = header.findViewById(R.id.scanButton);
         progress = header.findViewById(R.id.progress);
         status = header.findViewById(R.id.status);
@@ -125,12 +132,89 @@ public class MainActivity extends Activity {
         findViewById(R.id.restoreButton).setOnClickListener(v -> restoreDefaultSmsApp());
 
         updateSummary();
+
+        if (getIntent().getBooleanExtra(CleanService.EXTRA_RESTORE, false)) {
+            restoreDefaultSmsApp();
+        } else if (savedInstanceState == null && !isDefaultSmsApp()) {
+            // 앱을 열면 바로 기본 문자 앱으로 바꾸기 창을 띄웁니다
+            afterRole = AFTER_ROLE_NONE;
+            requestDefaultSmsRole();
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent.getBooleanExtra(CleanService.EXTRA_RESTORE, false)) restoreDefaultSmsApp();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         updateBanner();
+        CleanService.setListener(this);
+        if (CleanService.isRunning()) {
+            waitingAuto = true;
+            setBusy(true, CleanService.lastStatus());
+        } else if (waitingAuto) {
+            // 화면 밖에 있는 동안 백그라운드 정리가 끝났으면 결과만 보여 줌
+            onFinished(CleanService.lastStatus(), 0);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        CleanService.setListener(null);
+    }
+
+    // ---------------------------------------------------------------- 백그라운드 자동 정리
+
+    @Override
+    public void onStatus(String message) {
+        setBusy(true, message);
+    }
+
+    @Override
+    public void onFinished(String resultMessage, int deleted) {
+        waitingAuto = false;
+        items.clear();
+        adapter.notifyDataSetChanged();
+        setBusy(false, resultMessage);
+        updateBanner();
+        if (isDefaultSmsApp()) askRestore(resultMessage);
+    }
+
+    private void startAuto(Rules.Options o) {
+        if (o.all) {
+            new AlertDialog.Builder(this)
+                    .setTitle("기간 지난 문자 전부 삭제")
+                    .setMessage("⚠ 가족·지인과 주고받은 대화, 내가 보낸 문자까지 기간이 지난 문자는 모두 지워져요. "
+                            + "(잠금한 문자만 남아요)\n\n바로 검색해서 삭제할까요?")
+                    .setPositiveButton("삭제 시작", (d, w) -> startAutoConfirmed())
+                    .setNegativeButton("취소", null)
+                    .show();
+        } else {
+            startAutoConfirmed();
+        }
+    }
+
+    private void startAutoConfirmed() {
+        if (!isDefaultSmsApp()) {
+            afterRole = AFTER_ROLE_AUTO;
+            requestDefaultSmsRole();
+            return;
+        }
+        if (CleanService.isRunning()) {
+            toast("이미 정리 중이에요. 상태창에서 진행 상황을 확인하세요.");
+            return;
+        }
+        CleanService.start(getApplicationContext(), readOptions());
+        waitingAuto = true;
+        setBusy(true, "백그라운드에서 정리 중… 상태창에서 진행 상황을 볼 수 있어요.");
+        toast("백그라운드에서 정리를 시작했어요. 상태창을 확인하세요.");
+        moveTaskToBack(true);
     }
 
     @Override
@@ -155,7 +239,7 @@ public class MainActivity extends Activity {
             need.add(Manifest.permission.POST_NOTIFICATIONS); // 기본 앱으로 있는 동안 새 문자 알림용
         }
         if (need.isEmpty()) {
-            startScan(o);
+            startScanOrAuto(o);
         } else {
             requestPermissions(need.toArray(new String[0]), REQ_PERMS);
         }
@@ -175,7 +259,12 @@ public class MainActivity extends Activity {
                     + "권한 없이 쓰려면 두 옵션의 체크를 빼 주세요.");
             return;
         }
-        startScan(o);
+        startScanOrAuto(o);
+    }
+
+    private void startScanOrAuto(Rules.Options o) {
+        if (cbAuto.isChecked()) startAuto(o);
+        else startScan(o);
     }
 
     private void startScan(Rules.Options o) {
@@ -245,7 +334,10 @@ public class MainActivity extends Activity {
                 .setMessage(msg)
                 .setPositiveButton("삭제", (d, w) -> {
                     if (isDefaultSmsApp()) runDelete();
-                    else requestDefaultSmsRole();
+                    else {
+                        afterRole = AFTER_ROLE_DELETE;
+                        requestDefaultSmsRole();
+                    }
                 })
                 .setNegativeButton("취소", null)
                 .show();
@@ -269,8 +361,13 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != REQ_ROLE) return;
         updateBanner();
+        int next = afterRole;
+        afterRole = AFTER_ROLE_NONE;
         if (isDefaultSmsApp()) {
-            runDelete();
+            if (next == AFTER_ROLE_DELETE) runDelete();
+            else if (next == AFTER_ROLE_AUTO) startAutoConfirmed();
+        } else if (next == AFTER_ROLE_NONE) {
+            toast("기본 문자 앱으로 바꾸지 않으면 검색만 되고 삭제는 안 돼요");
         } else {
             new AlertDialog.Builder(this)
                     .setTitle("기본 문자 앱으로 바뀌지 않았어요")
@@ -413,6 +510,7 @@ public class MainActivity extends Activity {
         busy = b;
         progress.setVisibility(b ? View.VISIBLE : View.GONE);
         scanButton.setEnabled(!b);
+        cbAuto.setEnabled(!b);
         status.setText(message);
         updateSummary();
     }

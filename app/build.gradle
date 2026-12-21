@@ -10,8 +10,8 @@ android {
         applicationId "com.smsclean.app"
         minSdk 29
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.1"
     }
 
     // 항상 같은 키로 서명해서, 새 버전을 기존 앱 위에 바로 덮어 설치할 수 있게 합니다
